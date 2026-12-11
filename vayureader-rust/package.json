@@ -1,0 +1,21 @@
+{
+    "name": "vayureader-backend",
+    "version": "3.0.0",
+    "description": "VayuReader Rust API and administration tools",
+    "scripts": {
+        "start": "cargo run --release",
+        "dev": "cargo run",
+        "test": "cargo test --all-targets",
+        "lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
+        "admin": "cargo run --bin vayu-admin --",
+        "account:maintenance": "cargo run --bin account-maintenance --",
+        "test:load": "cargo run --bin load-test --",
+        "db:optimize": "cargo run --bin db-optimize",
+        "db:seed": "cargo run --bin account-maintenance -- seed-admin",
+        "db:migrate": "cargo run --bin migrate",
+        "sms-simulator": "cargo run --bin sms-simulator",
+        "logs:clean": "cargo run --bin cleanup-logs --",
+        "cache:clear": "cargo run --bin clear-cache --"
+    },
+    "private": true
+}

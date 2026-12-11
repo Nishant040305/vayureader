@@ -1,0 +1,29 @@
+FROM rust:1.94-bookworm AS builder
+WORKDIR /build
+COPY Cargo.toml ./
+COPY Cargo.lock ./
+COPY src ./src
+RUN cargo build --release --bins
+
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl poppler-utils qpdf \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home vayu \
+    && mkdir -p /app/uploads \
+    && chown -R vayu:vayu /app
+WORKDIR /app
+ENV MIGRATIONS_DIR=/app/src/db/migrations
+COPY --from=builder /build/target/release/vayureader-backend /usr/local/bin/vayureader-backend
+COPY --from=builder /build/target/release/vayu-admin /usr/local/bin/vayu-admin
+COPY --from=builder /build/target/release/account-maintenance /usr/local/bin/account-maintenance
+COPY --from=builder /build/target/release/migrate /usr/local/bin/migrate
+COPY --from=builder /build/target/release/db-optimize /usr/local/bin/db-optimize
+COPY --from=builder /build/target/release/cleanup-logs /usr/local/bin/cleanup-logs
+COPY --from=builder /build/target/release/clear-cache /usr/local/bin/clear-cache
+COPY --from=builder /build/target/release/load-test /usr/local/bin/load-test
+COPY --from=builder /build/target/release/sms-simulator /usr/local/bin/sms-simulator
+COPY --from=builder /build/src/db/migrations ./src/db/migrations
+USER vayu
+EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/vayureader-backend"]
