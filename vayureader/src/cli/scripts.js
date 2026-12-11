@@ -8,8 +8,7 @@ async function runMaintenanceScripts() {
     const scripts = [
         { name: '1. Clean up stale logs (logs:clean)', cmd: 'npm run logs:clean' },
         { name: '2. Optimize PostgreSQL Tables (db:optimize)', cmd: 'npm run db:optimize' },
-        { name: '3. Sync Elasticsearch Indexes (es:sync)', cmd: 'npm run es:sync' },
-        { name: '4. Go Back', cmd: 'back' }
+        { name: '3. Go Back', cmd: 'back' }
     ];
 
     const { script } = await inquirer.prompt([

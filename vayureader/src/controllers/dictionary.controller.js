@@ -13,7 +13,7 @@ const { escapeRegex, createExactMatchRegex, sanitizeSynonymArray } = require('..
 
 const { redisClient } = require('../config/redis');
 const { invalidateWord, invalidateAllDictionaryCaches } = require('../services/cache.service');
-const { searchWords: esSearchWords, indexWord, deleteWord: deleteWordFromES, bulkIndexWords } = require('../services/search.service');
+const { searchWords: searchWordsInPostgres } = require('../services/search.service');
 
 /**
  * Look up a word and get related words.
@@ -133,7 +133,7 @@ const getAllWords = async (req, res, next) => {
 };
 
 /**
- * Search words using Elasticsearch with PostgreSQL fallback.
+ * Search words using PostgreSQL trigram indexes.
  * Cached in Redis for 30 minutes.
  */
 const searchWords = async (req, res, next) => {
@@ -153,19 +153,7 @@ const searchWords = async (req, res, next) => {
             return response.success(res, JSON.parse(cachedData));
         }
 
-        // Try Elasticsearch first
-        let results = await esSearchWords(searchTerm, 50);
-
-        // Fallback to PostgreSQL if ES unavailable
-        if (results === null) {
-            results = await WordRepository.find(
-                { word: { $regex: searchTerm } },
-                {
-                    limit: 50,
-                    select: ['word', 'meanings', 'synonyms', 'antonyms']
-                }
-            );
-        }
+        const results = await searchWordsInPostgres(searchTerm, 50);
 
         // Cache search results for 30 minutes
         await redisClient.set(cacheKey, JSON.stringify(results), { EX: 1800 });
@@ -230,9 +218,8 @@ const createWord = async (req, res, next) => {
             word: newWord.word
         });
 
-        // Invalidate cache and sync to Elasticsearch
+        // Invalidate cache; PostgreSQL is the search source of truth.
         await invalidateWord(newWord.word);
-        indexWord(newWord).catch(err => console.error('[ES] Index word failed:', err.message));
 
         response.created(res, newWord, 'Word added successfully');
     } catch (error) {
@@ -300,9 +287,6 @@ const updateWord = async (req, res, next) => {
             await invalidateWord(updated.word);
         }
 
-        // Sync to Elasticsearch
-        indexWord(updated).catch(err => console.error('[ES] Index word failed:', err.message));
-
         response.success(res, updated, 'Word updated successfully');
     } catch (error) {
         next(error);
@@ -326,9 +310,8 @@ const deleteWord = async (req, res, next) => {
             word: word.word
         });
 
-        // Invalidate cache and remove from Elasticsearch
+        // Invalidate cache; no secondary search index needs synchronization.
         await invalidateWord(word.word);
-        deleteWordFromES(req.params.id).catch(err => console.error('[ES] Delete word failed:', err.message));
 
         response.success(res, null, 'Word deleted successfully');
     } catch (error) {
@@ -413,19 +396,6 @@ const uploadDictionary = async (req, res, next) => {
                 }
             }
         }
-
-        // Fire-and-forget ES sync so large uploads are not blocked by indexing latency.
-        void (async () => {
-            try {
-                const insertedWords = await WordRepository.findByWords(words.map(w => w.word));
-                if (insertedWords.length > 0) {
-                    await bulkIndexWords(insertedWords);
-                    console.log(`[ES] Indexed ${insertedWords.length} words`);
-                }
-            } catch (esError) {
-                console.error('[ES] Bulk index after upload failed:', esError.message);
-            }
-        })();
 
         // Fire-and-forget cache invalidation so bulk upload is not blocked.
         void invalidateAllDictionaryCaches().catch((cacheError) => {

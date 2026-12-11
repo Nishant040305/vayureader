@@ -13,7 +13,7 @@ const { escapeRegex, createExactMatchRegex, sanitizeTag } = require('../utils/sa
 
 const { redisClient } = require('../config/redis');
 const { invalidateAbbreviation, invalidateAllAbbreviationCaches } = require('../services/cache.service');
-const { searchAbbreviations: esSearchAbbreviations, indexAbbreviation, deleteAbbreviation: deleteAbbrFromES, bulkIndexAbbreviations } = require('../services/search.service');
+const { searchAbbreviations: searchAbbreviationsInPostgres } = require('../services/search.service');
 
 // Cache TTL constants (in seconds)
 const CACHE_TTL = {
@@ -23,7 +23,7 @@ const CACHE_TTL = {
 };
 
 /**
- * Search abbreviations using Elasticsearch with PostgreSQL fallback.
+ * Search abbreviations using PostgreSQL trigram indexes.
  * Cached for 30 minutes.
  */
 const searchAbbreviations = async (req, res, next) => {
@@ -41,23 +41,9 @@ const searchAbbreviations = async (req, res, next) => {
             return response.success(res, JSON.parse(cachedData));
         }
 
-        let abbreviations;
-
-        // Only use ES for search queries, not "get all"
-        if (search) {
-            abbreviations = await esSearchAbbreviations(search, 100);
-        }
-
-        // Fallback to PostgreSQL if ES unavailable or no search term
-        if (abbreviations === null || !search) {
-            if (search) {
-                abbreviations = await AbbreviationRepository.searchByPattern(search, 100);
-            } else {
-                abbreviations = await AbbreviationRepository.find({}, {
-                    sort: { abbreviation: 1 }
-                });
-            }
-        }
+        const abbreviations = search
+            ? await searchAbbreviationsInPostgres(search, 100)
+            : await AbbreviationRepository.find({}, { sort: { abbreviation: 1 } });
 
         // Cache results
         await redisClient.set(cacheKey, JSON.stringify(abbreviations), {
@@ -175,9 +161,8 @@ const createAbbreviation = async (req, res, next) => {
             fullForm: newAbbr.fullForm || newAbbr.full_form
         });
 
-        // Invalidate relevant caches and sync to ES
+        // Invalidate relevant caches; PostgreSQL is the search source of truth.
         await invalidateAbbreviation(newAbbr.abbreviation);
-        indexAbbreviation(newAbbr).catch(err => console.error('[ES] Index abbreviation failed:', err.message));
 
         response.created(res, newAbbr, 'Abbreviation created successfully');
     } catch (error) {
@@ -224,9 +209,6 @@ const updateAbbreviation = async (req, res, next) => {
             await invalidateAbbreviation(updated.abbreviation);
         }
 
-        // Sync to Elasticsearch
-        indexAbbreviation(updated).catch(err => console.error('[ES] Index abbreviation failed:', err.message));
-
         response.success(res, updated, 'Abbreviation updated successfully');
     } catch (error) {
         next(error);
@@ -250,9 +232,8 @@ const deleteAbbreviation = async (req, res, next) => {
             abbreviation: abbr.abbreviation
         });
 
-        // Invalidate cache and remove from ES
+        // Invalidate cache; no secondary search index needs synchronization.
         await invalidateAbbreviation(abbr.abbreviation);
-        deleteAbbrFromES(req.params.id).catch(err => console.error('[ES] Delete abbreviation failed:', err.message));
 
         response.success(res, null, 'Abbreviation deleted successfully');
     } catch (error) {
@@ -296,18 +277,6 @@ const bulkUpload = async (req, res, next) => {
             count: result.length,
             message: 'Bulk upload abbreviations'
         });
-
-        // Fire-and-forget ES sync so bulk upload is not blocked by indexing latency.
-        void (async () => {
-            try {
-                if (result.length > 0) {
-                    await bulkIndexAbbreviations(result);
-                    console.log(`[ES] Indexed ${result.length} abbreviations`);
-                }
-            } catch (esError) {
-                console.error('[ES] Bulk index abbreviations failed:', esError.message);
-            }
-        })();
 
         // Fire-and-forget cache invalidation so bulk upload is not blocked.
         void invalidateAllAbbreviationCaches().catch((cacheError) => {

@@ -2,6 +2,11 @@
 
 Secure, scalable, and containerized backend for VayuReader.
 
+> **Migration status:** PostgreSQL `pg_trgm` now replaces Elasticsearch for
+> search. The Rust API is an opt-in preview for health/search only; the existing
+> Node API remains the production service until the security and feature-parity
+> gates in [`docs/RUST_MIGRATION.md`](docs/RUST_MIGRATION.md) are complete.
+
 ## 🚀 Quick Start (Docker)
 
 The easiest way to run the backend, database, and cache is using Docker.
@@ -44,7 +49,7 @@ npm install
 ### 2. Environment Setup
 Copy `.env.example` to `.env` and fill in:
 ```env
-MONGODB_URI=mongodb://localhost:27017/vayureader
+POSTGRES_URI=postgresql://vayureader:vayureader@localhost:5432/vayureader
 REDIS_URL=redis://localhost:6379
 JWT_SECRET=your_super_secret_key_at_least_32_chars
 OTP_GATEWAY_URL=http://localhost:8000/smsc/sends
@@ -83,16 +88,16 @@ npm run dev
 - **Authentication**: JWT in HTTP-Only, Secure, SameSite cookies.
 - **2FA**: OTP-based login for admins and users.
 - **Encryption**: HTTPS enforcement via Nginx + HSTS.
-- **Input Validation**: `express-mongo-sanitize` (NoSQL Injection) + Regex escaping (ReDoS).
+- **Input Validation**: Request validation, parameterized SQL, and regex escaping.
 - **Headers**: Helmet security headers.
 - **Rate Limiting**: Redis-based rate limiting per IP.
 
 ## 🐳 Docker Stack
-- **App**: Node.js 20 (Alpine)
+- **App**: Node.js 20 (current production API)
 - **Gateway**: Nginx (Reverse Proxy + SSL)
-- **Database**: MongoDB 6
+- **Database**: PostgreSQL 16 + ClickHouse for audit analytics
 - **Cache**: Redis 7
-.0
+- **Rust preview**: Axum + Tokio + SQLx, opt-in with `docker compose --profile rust-preview up --build rust-api`
 
 Secure, well-structured backend API for VayuReader application.
 

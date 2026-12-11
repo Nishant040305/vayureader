@@ -37,7 +37,7 @@ Since Nginx cache is file-based in the container, it's typically cleared by rede
 
 ### Dictionary & Abbreviations
 
-Search results are cached in Redis to avoid hitting Elasticsearch or MongoDB repeatedly for the same query.
+Search results are cached in Redis to avoid repeating PostgreSQL trigram queries for the same term.
 
 -   **Key Format**: `search:dict:<query>` or `search:abbr:<query>`
 -   **TTL**: 60 seconds (configurable)

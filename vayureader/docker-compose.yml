@@ -45,6 +45,29 @@ services:
       retries: 5
       start_period: 5s
 
+  # Rust migration preview. This only serves health and search endpoints and is
+  # intentionally opt-in until full API/security parity has been proven.
+  rust-api:
+    profiles: ["rust-preview"]
+    build:
+      context: ../vayureader-rust
+      dockerfile: Dockerfile.rust
+    container_name: vayureader_rust_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+      POSTGRES_URI: postgresql://vayureader:${POSTGRES_PASSWORD:-vayureader}@postgres:5432/vayureader
+      RUST_LOG: info
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks:
+      - backend-network
+
   # ============================================================================
   # NGINX (Reverse Proxy & Gateway)
   # ============================================================================
@@ -84,6 +107,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./src/db/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+      - ./src/db/migrations/003_search_indexes_postgres.sql:/docker-entrypoint-initdb.d/003_search_indexes_postgres.sql:ro
     networks:
       - backend-network
     healthcheck:
@@ -126,28 +150,6 @@ services:
     networks:
       - backend-network
 
-  # ============================================================================
-  # ELASTICSEARCH (Search Engine)
-  # ============================================================================
-  elasticsearch:
-    image: elasticsearch:8.11.0
-    container_name: vayureader_search
-    restart: unless-stopped
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m
-    volumes:
-      - es-data:/usr/share/elasticsearch/data
-    networks:
-      - backend-network
-    healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
 # ==============================================================================
 # NETWORKS & VOLUMES
 # ==============================================================================
@@ -159,4 +161,3 @@ volumes:
   postgres-data:
   clickhouse-data:
   clickhouse-logs:
-  es-data:

@@ -98,10 +98,6 @@ VayuReader Backend v2 is a secure, scalable, and containerized RESTful API backe
 │  │      SMS GATEWAY           │  │
 │  │  (OTP Delivery)            │  │
 │  └────────────────────────────┘  │
-│  ┌────────────────────────────┐  │
-│  │    ELASTICSEARCH (Optional)│  │
-│  │  (Advanced Search)         │  │
-│  └────────────────────────────┘  │
 └──────────────────────────────────┘
 ```
 
@@ -116,7 +112,7 @@ VayuReader Backend v2 is a secure, scalable, and containerized RESTful API backe
 | **Gateway** | Nginx | Alpine | Reverse proxy and load balancer |
 | **Containerization** | Docker | Latest | Container runtime |
 | **Orchestration** | Docker Compose | Latest | Multi-container deployment |
-| **Search (Optional)** | Elasticsearch | 8.x | Full-text search engine |
+| **Search** | PostgreSQL `pg_trgm` | 16.x | Fuzzy/substring search over source data |
 
 ---
 
@@ -185,10 +181,7 @@ VayuReader Backend v2 is a secure, scalable, and containerized RESTful API backe
 - Protocol: HTTP REST API
 - Fallback: SMS Simulator for development
 
-**Elasticsearch (Optional):**
-- Purpose: Advanced fuzzy search and autocomplete
-- Indices: `vayu_words`, `vayu_abbreviations`
-- Sync: Real-time via application, bulk via CLI script
+**Search:** PostgreSQL trigram/prefix indexes query source tables directly. This avoids a separate search process and synchronization. See [SEARCH.md](SEARCH.md).
 
 ---
 

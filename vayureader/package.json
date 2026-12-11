@@ -17,7 +17,6 @@
         "db:seed": "node scripts/seedAdmin.js",
         "db:migrate": "node src/db/migrate.js",
         "sms-simulator": "node scripts/sms-simulator.js",
-        "es:sync": "node scripts/syncElasticsearch.js",
         "logs:clean": "node scripts/cleanupLogs.js"
     },
     "keywords": [
@@ -30,7 +29,6 @@
     "license": "MIT",
     "dependencies": {
         "@clickhouse/client": "^1.8.0",
-        "@elastic/elasticsearch": "^8.19.1",
         "bcrypt": "^6.0.0",
         "bullmq": "^5.71.0",
         "cli-table3": "^0.6.5",

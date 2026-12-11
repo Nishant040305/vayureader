@@ -78,6 +78,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./src/db/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+      - ./src/db/migrations/003_search_indexes_postgres.sql:/docker-entrypoint-initdb.d/003_search_indexes_postgres.sql:ro
     networks:
       - backend-network
     healthcheck:
@@ -120,28 +121,6 @@ services:
     networks:
       - backend-network
 
-  # ============================================================================
-  # ELASTICSEARCH (Search Engine)
-  # ============================================================================
-  elasticsearch:
-    image: elasticsearch:8.11.0
-    container_name: vayureader_search
-    restart: unless-stopped
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms256m -Xmx256m
-    volumes:
-      - es-data:/usr/share/elasticsearch/data
-    networks:
-      - backend-network
-    healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
 # ==============================================================================
 # NETWORKS & VOLUMES
 # ==============================================================================
@@ -153,4 +132,3 @@ volumes:
   postgres-data:
   clickhouse-data:
   clickhouse-logs:
-  es-data:

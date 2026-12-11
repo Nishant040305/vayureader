@@ -1,351 +1,65 @@
 /**
- * Search Service
- * 
- * Handles Elasticsearch operations for words and abbreviations.
- * 
- * @module services/search.service
+ * PostgreSQL-backed search for dictionary entries and abbreviations.
+ *
+ * The searchable records are already canonical in PostgreSQL, so searching
+ * there avoids a second index, background synchronization, and an additional
+ * always-on service. `pg_trgm` indexes support the substring/fuzzy predicates.
  */
 
-const { esClient, INDICES, isConnected } = require('../config/elasticsearch');
+const { getPool } = require('../db/postgres');
 
-const getRefreshPolicy = () => {
-    const raw = String(process.env.ES_REFRESH_POLICY || 'false').toLowerCase();
-    if (raw === 'true') return true;
-    if (raw === 'wait_for') return 'wait_for';
-    return false;
-};
+const escapeLike = (value) => value.replace(/[\\%_]/g, '\\$&');
 
-const ES_REFRESH_POLICY = getRefreshPolicy();
-
-/**
- * Index a word document in Elasticsearch.
- * 
- * @param {Object} word - Word document from MongoDB
- */
-const indexWord = async (word) => {
-    try {
-        if (!await isConnected()) {
-            console.warn('[ES] Not connected, skipping word indexing');
-            return false;
-        }
-
-        await esClient.index({
-            index: INDICES.WORDS,
-            id: word._id.toString(),
-            body: {
-                word: word.word,
-                meanings: word.meanings,
-                synonyms: word.synonyms || [],
-                antonyms: word.antonyms || [],
-                mongoId: word._id.toString()
-            },
-            refresh: ES_REFRESH_POLICY
-        });
-
-        return true;
-    } catch (error) {
-        console.error('[ES] Index word failed:', error.message);
-        return false;
-    }
-};
-
-/**
- * Index an abbreviation document in Elasticsearch.
- * 
- * @param {Object} abbr - Abbreviation document from MongoDB
- */
-const indexAbbreviation = async (abbr) => {
-    try {
-        if (!await isConnected()) {
-            console.warn('[ES] Not connected, skipping abbreviation indexing');
-            return false;
-        }
-
-        await esClient.index({
-            index: INDICES.ABBREVIATIONS,
-            id: abbr._id.toString(),
-            body: {
-                abbreviation: abbr.abbreviation,
-                fullForm: abbr.fullForm,
-                mongoId: abbr._id.toString()
-            },
-            refresh: ES_REFRESH_POLICY
-        });
-
-        return true;
-    } catch (error) {
-        console.error('[ES] Index abbreviation failed:', error.message);
-        return false;
-    }
-};
-
-/**
- * Delete a word from Elasticsearch.
- * 
- * @param {string} id - MongoDB ObjectId as string
- */
-const deleteWord = async (id) => {
-    try {
-        if (!await isConnected()) return false;
-
-        await esClient.delete({
-            index: INDICES.WORDS,
-            id: id.toString(),
-            refresh: ES_REFRESH_POLICY
-        });
-
-        return true;
-    } catch (error) {
-        if (error.meta?.statusCode !== 404) {
-            console.error('[ES] Delete word failed:', error.message);
-        }
-        return false;
-    }
-};
-
-/**
- * Delete an abbreviation from Elasticsearch.
- * 
- * @param {string} id - MongoDB ObjectId as string
- */
-const deleteAbbreviation = async (id) => {
-    try {
-        if (!await isConnected()) return false;
-
-        await esClient.delete({
-            index: INDICES.ABBREVIATIONS,
-            id: id.toString(),
-            refresh: ES_REFRESH_POLICY
-        });
-
-        return true;
-    } catch (error) {
-        if (error.meta?.statusCode !== 404) {
-            console.error('[ES] Delete abbreviation failed:', error.message);
-        }
-        return false;
-    }
-};
-
-/**
- * Search words with fuzzy matching.
- * 
- * @param {string} query - Search query
- * @param {number} limit - Max results (default 50)
- * @returns {Array} Search results
- */
 const searchWords = async (query, limit = 50) => {
-    try {
-        if (!await isConnected()) {
-            console.warn('[ES] Not connected, falling back would need MongoDB');
-            return null; // Return null to signal fallback needed
-        }
+    const term = String(query || '').trim();
+    if (!term) return [];
 
-        const result = await esClient.search({
-            index: INDICES.WORDS,
-            body: {
-                size: limit,
-                query: {
-                    bool: {
-                        should: [
-                            // Exact match (highest score)
-                            {
-                                term: {
-                                    'word.keyword': {
-                                        value: query.toUpperCase(),
-                                        boost: 10
-                                    }
-                                }
-                            },
-                            // Prefix match
-                            {
-                                prefix: {
-                                    'word.keyword': {
-                                        value: query.toUpperCase(),
-                                        boost: 5
-                                    }
-                                }
-                            },
-                            // Fuzzy match (handles typos)
-                            {
-                                fuzzy: {
-                                    word: {
-                                        value: query.toLowerCase(),
-                                        fuzziness: 'AUTO',
-                                        boost: 2
-                                    }
-                                }
-                            },
-                            // Match in autocomplete analyzer
-                            {
-                                match: {
-                                    word: {
-                                        query: query,
-                                        boost: 1
-                                    }
-                                }
-                            }
-                        ],
-                        minimum_should_match: 1
-                    }
-                }
-            }
-        });
-
-        return result.hits.hits.map(hit => ({
-            _id: hit._source.mongoId,
-            word: hit._source.word,
-            meanings: hit._source.meanings,
-            synonyms: hit._source.synonyms,
-            antonyms: hit._source.antonyms,
-            score: hit._score
-        }));
-    } catch (error) {
-        console.error('[ES] Search words failed:', error.message);
-        return null; // Signal fallback
-    }
+    const pool = getPool();
+    const prefix = `${escapeLike(term)}%`;
+    const contains = `%${escapeLike(term)}%`;
+    const shortTerm = [...term].length < 3;
+    const { rows } = await pool.query(
+        `SELECT id AS "_id", word, meanings,
+                COALESCE(synonyms, ARRAY[]::text[]) AS synonyms,
+                COALESCE(antonyms, ARRAY[]::text[]) AS antonyms,
+                CASE WHEN lower(word) LIKE lower($2) ESCAPE '\\' THEN 1::real
+                     ELSE similarity(lower(word), lower($1)) END AS score
+         FROM words
+         WHERE lower(word) LIKE lower($2) ESCAPE '\\'
+            OR ($3::boolean = false AND (word ILIKE $4 ESCAPE '\\' OR word % upper($1)))
+         ORDER BY CASE WHEN lower(word) = lower($1) THEN 0
+                       WHEN lower(word) LIKE lower($2) ESCAPE '\\' THEN 1 ELSE 2 END,
+                  score DESC, word ASC
+         LIMIT $5`,
+        [term, prefix, shortTerm, contains, Math.min(Math.max(Number(limit) || 50, 1), 100)]
+    );
+    return rows;
 };
 
-/**
- * Search abbreviations with fuzzy matching.
- * 
- * @param {string} query - Search query
- * @param {number} limit - Max results (default 100)
- * @returns {Array} Search results
- */
 const searchAbbreviations = async (query, limit = 100) => {
-    try {
-        if (!await isConnected()) {
-            console.warn('[ES] Not connected, falling back would need MongoDB');
-            return null;
-        }
+    const term = String(query || '').trim();
+    if (!term) return [];
 
-        const result = await esClient.search({
-            index: INDICES.ABBREVIATIONS,
-            body: {
-                size: limit,
-                query: {
-                    bool: {
-                        should: [
-                            // Exact abbreviation match
-                            {
-                                term: {
-                                    'abbreviation.keyword': {
-                                        value: query.toUpperCase(),
-                                        boost: 10
-                                    }
-                                }
-                            },
-                            // Fuzzy match on abbreviation
-                            {
-                                fuzzy: {
-                                    abbreviation: {
-                                        value: query.toLowerCase(),
-                                        fuzziness: 'AUTO',
-                                        boost: 5
-                                    }
-                                }
-                            },
-                            // Match in fullForm
-                            {
-                                match: {
-                                    fullForm: {
-                                        query: query,
-                                        fuzziness: 'AUTO',
-                                        boost: 2
-                                    }
-                                }
-                            }
-                        ],
-                        minimum_should_match: 1
-                    }
-                }
-            }
-        });
-
-        return result.hits.hits.map(hit => ({
-            _id: hit._source.mongoId,
-            abbreviation: hit._source.abbreviation,
-            fullForm: hit._source.fullForm,
-            score: hit._score
-        }));
-    } catch (error) {
-        console.error('[ES] Search abbreviations failed:', error.message);
-        return null;
-    }
+    const prefix = `${escapeLike(term)}%`;
+    const contains = `%${escapeLike(term)}%`;
+    const shortTerm = [...term].length < 3;
+    const { rows } = await getPool().query(
+        `SELECT id AS "_id", abbreviation, full_form AS "fullForm",
+                greatest(similarity(lower(abbreviation), lower($1)),
+                         similarity(lower(full_form), lower($1))) AS score
+         FROM abbreviations
+         WHERE lower(abbreviation) LIKE lower($2) ESCAPE '\\'
+            OR ($3::boolean = false AND (
+                abbreviation ILIKE $4 ESCAPE '\\' OR full_form ILIKE $4 ESCAPE '\\'
+                OR abbreviation % upper($1)
+            ))
+         ORDER BY CASE WHEN lower(abbreviation) = lower($1) THEN 0
+                       WHEN lower(abbreviation) LIKE lower($2) ESCAPE '\\' THEN 1 ELSE 2 END,
+                  score DESC, abbreviation ASC
+         LIMIT $5`,
+        [term, prefix, shortTerm, contains, Math.min(Math.max(Number(limit) || 100, 1), 200)]
+    );
+    return rows;
 };
 
-/**
- * Bulk index words (for sync script).
- * 
- * @param {Array} words - Array of word documents
- */
-const bulkIndexWords = async (words) => {
-    try {
-        if (!await isConnected() || words.length === 0) return false;
-
-        const operations = words.flatMap(word => [
-            { index: { _index: INDICES.WORDS, _id: word._id.toString() } },
-            {
-                word: word.word,
-                meanings: word.meanings,
-                synonyms: word.synonyms || [],
-                antonyms: word.antonyms || [],
-                mongoId: word._id.toString()
-            }
-        ]);
-
-        const result = await esClient.bulk({ body: operations, refresh: ES_REFRESH_POLICY });
-
-        if (result.errors) {
-            console.error('[ES] Bulk index words had errors');
-        }
-
-        return !result.errors;
-    } catch (error) {
-        console.error('[ES] Bulk index words failed:', error.message);
-        return false;
-    }
-};
-
-/**
- * Bulk index abbreviations (for sync script).
- * 
- * @param {Array} abbreviations - Array of abbreviation documents
- */
-const bulkIndexAbbreviations = async (abbreviations) => {
-    try {
-        if (!await isConnected() || abbreviations.length === 0) return false;
-
-        const operations = abbreviations.flatMap(abbr => [
-            { index: { _index: INDICES.ABBREVIATIONS, _id: abbr._id.toString() } },
-            {
-                abbreviation: abbr.abbreviation,
-                fullForm: abbr.fullForm,
-                mongoId: abbr._id.toString()
-            }
-        ]);
-
-        const result = await esClient.bulk({ body: operations, refresh: ES_REFRESH_POLICY });
-
-        if (result.errors) {
-            console.error('[ES] Bulk index abbreviations had errors');
-        }
-
-        return !result.errors;
-    } catch (error) {
-        console.error('[ES] Bulk index abbreviations failed:', error.message);
-        return false;
-    }
-};
-
-module.exports = {
-    indexWord,
-    indexAbbreviation,
-    deleteWord,
-    deleteAbbreviation,
-    searchWords,
-    searchAbbreviations,
-    bulkIndexWords,
-    bulkIndexAbbreviations
-};
+module.exports = { searchWords, searchAbbreviations };

@@ -69,10 +69,16 @@ async function runPostgresMigrations() {
     await connectPostgres(pgConfig);
     const pool = getPool();
 
-    const file = path.join(__dirname, 'migrations', '001_initial_schema.sql');
-    const sql = fs.readFileSync(file, 'utf8');
+    const migrationsDir = path.join(__dirname, 'migrations');
+    const migrationFiles = fs.readdirSync(migrationsDir)
+        .filter(file => file === '001_initial_schema.sql' || file.endsWith('_postgres.sql'))
+        .sort();
 
-    await pool.query(sql);
+    for (const migrationFile of migrationFiles) {
+        const sql = fs.readFileSync(path.join(migrationsDir, migrationFile), 'utf8');
+        await pool.query(sql);
+        console.log(`  ✅ ${migrationFile}`);
+    }
     console.log('✅ PostgreSQL migrations completed\n');
 }
 

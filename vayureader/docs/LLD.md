@@ -25,7 +25,6 @@ VayuReader_Backend_v2/
 │   │   ├── redis.js             # Redis client setup
 │   │   ├── cors.js              # CORS configuration
 │   │   ├── apiLimit-config.js   # Rate limiting configuration
-│   │   └── elasticsearch.js     # Elasticsearch client (optional)
 │   │
 │   ├── controllers/             # Request handlers
 │   │   ├── auth.controller.js   # User authentication
@@ -86,7 +85,6 @@ VayuReader_Backend_v2/
 │   ├── manageUsers.js           # User/admin management
 │   ├── reset-admin-password.js  # Password reset
 │   ├── optimizeDb.js            # Database optimization
-│   ├── syncElasticsearch.js     # ES data sync
 │   ├── cleanupLogs.js           # Log retention
 │   └── sms-simulator.js         # SMS gateway mock
 │
@@ -1508,9 +1506,6 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX_REQUESTS=100
 OTP_RATE_LIMIT_MAX=5
-
-# Elasticsearch (Optional)
-ELASTICSEARCH_NODE=http://localhost:9200
 
 # Testing
 TESTING=false

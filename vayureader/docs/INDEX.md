@@ -23,7 +23,8 @@ This directory contains comprehensive documentation for VayuReader Backend v2.
 - [Nginx](NGINX.md) - Reverse proxy configuration, SSL, caching, SSE optimization
 - [Rate Limiting](RATE_LIMITING.md) - Rate limit configuration and Redis integration
 - [Caching](CACHING.md) - Redis caching strategies and implementation
-- [Elasticsearch](ELASTICSEARCH.md) - Search implementation and indexing
+- [Search](SEARCH.md) - PostgreSQL trigram search without Elasticsearch
+- [Rust migration](RUST_MIGRATION.md) - Backend rewrite architecture and parity gates
 
 ### Services & Scripts
 - [Services](SERVICES.md) - Service layer documentation (JWT, OTP, SMS, Search, etc.)
@@ -59,7 +60,8 @@ This directory contains comprehensive documentation for VayuReader Backend v2.
 | SCRIPTS.md | ✅ Complete | 2024-01-10 |
 | SERVICES.md | ✅ Complete | 2024-01-10 |
 | CACHING.md | ✅ Complete | 2024-01-10 |
-| ELASTICSEARCH.md | ✅ Complete | 2024-01-10 |
+| SEARCH.md | ✅ Current | 2026-12-11 |
+| RUST_MIGRATION.md | 🛠 In progress | 2026-12-11 |
 | AUDITING.md | ✅ Complete | 2024-01-10 |
 | SSE.md | ✅ Complete | 2024-01-10 |
 | SSE_INTEGRATION.md | ✅ Complete | 2024-01-10 |

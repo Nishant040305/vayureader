@@ -328,78 +328,9 @@ Recommendations:
 
 ---
 
-## syncElasticsearch.js
+## Search indexes
 
-**Purpose**: Sync MongoDB data to Elasticsearch for advanced search.
-
-### Usage
-
-```bash
-node scripts/syncElasticsearch.js [--full]
-```
-
-### Flags
-
-- `--full` - Full re-index (deletes existing data)
-- (no flag) - Incremental sync (only new/updated documents)
-
-### Example
-
-```bash
-# Full re-index
-node scripts/syncElasticsearch.js --full
-
-# Incremental sync
-node scripts/syncElasticsearch.js
-```
-
-### What It Syncs
-
-1. **Dictionary Words**:
-   - Index: `dictionary`
-   - Fields: `word`, `meanings`, `synonyms`, `antonyms`
-
-2. **Abbreviations**:
-   - Index: `abbreviations`
-   - Fields: `abbreviation`, `fullForm`
-
-3. **PDFs**:
-   - Index: `pdfs`
-   - Fields: `title`, `description`, `category`
-
-### Output
-
-```
-Connecting to Elasticsearch...
-Connected to Elasticsearch
-
-Syncing dictionary words...
-Indexed 1,234 words
-
-Syncing abbreviations...
-Indexed 567 abbreviations
-
-Syncing PDFs...
-Indexed 89 PDFs
-
-Sync completed!
-Total documents: 1,890
-```
-
-### Internals
-
-1. Connects to Elasticsearch (URL from `.env`)
-2. Creates indexes if they don't exist
-3. Queries MongoDB for documents
-4. Bulk indexes to Elasticsearch
-5. Logs progress and errors
-
-### Notes
-
-- Requires Elasticsearch running
-- Full re-index can take time for large datasets
-- Incremental sync uses `updatedAt` timestamp
-- See `docs/ELASTICSEARCH.md` for details
+Search uses PostgreSQL `pg_trgm` indexes directly; no index synchronization script or scheduled re-index is needed. See [Search](SEARCH.md) for query behavior and migration details.
 
 ---
 
@@ -731,8 +662,6 @@ npm run script:name -- arg1 arg2
 # Run database optimization weekly
 0 2 * * 0 cd /app && node scripts/optimizeDb.js >> /var/log/optimize.log 2>&1
 
-# Sync Elasticsearch daily
-0 3 * * * cd /app && node scripts/syncElasticsearch.js >> /var/log/sync.log 2>&1
 ```
 
 ### CI/CD Integration
@@ -759,6 +688,5 @@ npm run script:name -- arg1 arg2
 | `reset-admin-password.js` | Reset admin password | As needed | ⚠️ Modifies |
 | `create-user.js` | Create test user | As needed | ❌ No |
 | `optimizeDb.js` | Database optimization | Weekly | ❌ No |
-| `syncElasticsearch.js` | Elasticsearch sync | Daily | ⚠️ Full re-index |
 | `cleanupLogs.js` | Delete old logs | Monthly | ✅ Yes |
 | `sms-simulator.js` | SMS gateway simulator | Dev only | ❌ No |
