@@ -330,7 +330,7 @@ export default function PdfManager(props) {
     const formData = new FormData();
     formData.append('pdf', file);
     formData.append('title', title);
-    formData.append('content', content);
+    if (content.trim()) formData.append('content', content.trim());
     formData.append('category', usedCategory);
 
     // Frontend Security: Attach E2EE signature for multipart validation

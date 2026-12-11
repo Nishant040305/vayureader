@@ -25,6 +25,7 @@ const MENU_ITEMS = [
 
 export default function Sidebar({ currentView, setView, user, permissions = [], onLogout, isCollapsed, onToggle }) {
     const visibleItems = MENU_ITEMS.filter((item) => !item.permission || permissions.includes(item.permission));
+    const displayName = (user?.name || user?.contact || 'Admin').trim();
 
     return (
         <motion.div
@@ -100,7 +101,7 @@ export default function Sidebar({ currentView, setView, user, permissions = [], 
             <div className="sidebar-footer">
                 <div className="user-profile">
                     <div className="avatar">
-                        {user.name.charAt(0).toUpperCase()}
+                        {displayName.charAt(0).toUpperCase() || 'A'}
                     </div>
 
                     <AnimatePresence>
@@ -111,7 +112,7 @@ export default function Sidebar({ currentView, setView, user, permissions = [], 
                                 exit={{ opacity: 0, width: 0 }}
                                 className="user-info"
                             >
-                                <p className="user-name" title={user.name}>{user.name}</p>
+                                <p className="user-name" title={displayName}>{displayName}</p>
                                 <p className="user-role">Administrator</p>
                             </motion.div>
                         )}

@@ -42,7 +42,7 @@ DOCUMENT_STRUCTURE = [
     # Part 3: User Guides
     {"section": "Part III: User Guides", "files": []},
     {"title": "User Manual", "file": "USER_MANUAL.md"},
-    {"title": "Setup & Installation", "file": "SETUP.md"},
+    {"title": "Setup & Installation", "file": "setup.md"},
     {"title": "Configuration", "file": "CONFIGURATION.md"},
     
     # Part 4: API Reference
@@ -56,7 +56,7 @@ DOCUMENT_STRUCTURE = [
     {"title": "Nginx Configuration", "file": "NGINX.md"},
     {"title": "Rate Limiting", "file": "RATE_LIMITING.md"},
     {"title": "Caching Strategy", "file": "CACHING.md"},
-    {"title": "Elasticsearch", "file": "ELASTICSEARCH.md"},
+    {"title": "PostgreSQL Search", "file": "SEARCH.md"},
     
     # Part 6: Services
     {"section": "Part VI: Services & Scripts", "files": []},
@@ -889,4 +889,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -1,62 +1,21 @@
 {
     "name": "vayureader-backend",
-    "version": "2.0.0",
-    "description": "VayuReader Backend API - Secure, well-structured monolithic architecture",
-    "main": "src/server.js",
-    "bin": {
-        "vayu-admin": "./bin/admin.js"
-    },
+    "version": "3.0.0",
+    "description": "VayuReader Rust API and administration tools",
     "scripts": {
-        "start": "node src/server.js",
-        "start:cluster": "node src/cluster.js",
-        "dev": "node --watch src/server.js",
-        "lint": "eslint src/",
-        "lint:fix": "eslint src/ --fix",
-        "test:load": "node scripts/load-test.js",
-        "db:optimize": "node scripts/optimizeDb.js",
-        "db:seed": "node scripts/seedAdmin.js",
-        "db:migrate": "node src/db/migrate.js",
-        "sms-simulator": "node scripts/sms-simulator.js",
-        "logs:clean": "node scripts/cleanupLogs.js"
+        "start": "cargo run --release",
+        "dev": "cargo run",
+        "test": "cargo test --all-targets",
+        "lint": "cargo fmt --check && cargo clippy --all-targets -- -D warnings",
+        "admin": "cargo run --bin vayu-admin --",
+        "account:maintenance": "cargo run --bin account-maintenance --",
+        "test:load": "cargo run --bin load-test --",
+        "db:optimize": "cargo run --bin db-optimize",
+        "db:seed": "cargo run --bin account-maintenance -- seed-admin",
+        "db:migrate": "cargo run --bin migrate",
+        "sms-simulator": "cargo run --bin sms-simulator",
+        "logs:clean": "cargo run --bin cleanup-logs --",
+        "cache:clear": "cargo run --bin clear-cache --"
     },
-    "keywords": [
-        "vayureader",
-        "pdf",
-        "dictionary",
-        "api"
-    ],
-    "author": "Nishant Mohan",
-    "license": "MIT",
-    "dependencies": {
-        "@clickhouse/client": "^1.8.0",
-        "bcrypt": "^6.0.0",
-        "bullmq": "^5.71.0",
-        "cli-table3": "^0.6.5",
-        "commander": "^14.0.3",
-        "compression": "^1.8.1",
-        "cookie-parser": "^1.4.7",
-        "cors": "^2.8.5",
-        "dotenv": "^16.3.1",
-        "express": "^4.18.2",
-        "express-rate-limit": "^7.1.5",
-        "file-type": "^16.5.4",
-        "helmet": "^8.1.0",
-        "hpp": "^0.2.3",
-        "inquirer": "^8.2.7",
-        "jsonwebtoken": "^9.0.2",
-        "multer": "^1.4.5-lts.1",
-        "pdf-lib": "^1.17.1",
-        "pg": "^8.13.0",
-        "rate-limit-redis": "^4.3.1",
-        "redis": "^5.10.0",
-        "uuid": "^9.0.1"
-    },
-    "devDependencies": {
-        "@eslint/js": "^9.39.2",
-        "eslint": "^8.57.1",
-        "globals": "^17.0.0"
-    },
-    "engines": {
-        "node": ">=18.0.0"
-    }
+    "private": true
 }

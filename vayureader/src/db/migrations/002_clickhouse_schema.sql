@@ -23,14 +23,14 @@ ENGINE = MergeTree()
 PARTITION BY toYYYYMM(timestamp)
 ORDER BY (timestamp, resource_type, action)
 TTL toDateTime(timestamp) + INTERVAL 365 DAY
-SETTINGS index_granularity = 8192
+SETTINGS index_granularity = 8192;
 
 -- ============================================================================
 -- AUDIT LOGS INDEXES
 -- ============================================================================
-ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_resource_id resource_id TYPE bloom_filter(0.01) GRANULARITY 4
+ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_resource_id resource_id TYPE bloom_filter(0.01) GRANULARITY 4;
 
-ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_admin_name admin_name TYPE ngrambf_v1(3, 256, 2, 0) GRANULARITY 4
+ALTER TABLE audit_logs ADD INDEX IF NOT EXISTS idx_admin_name admin_name TYPE ngrambf_v1(3, 256, 2, 0) GRANULARITY 4;
 
 -- ============================================================================
 -- USER AUDIT LOGS (User activity tracking)
@@ -50,13 +50,13 @@ ENGINE = MergeTree()
 PARTITION BY toYYYYMM(timestamp)
 ORDER BY (timestamp, action, user_id)
 TTL toDateTime(timestamp) + INTERVAL 365 DAY
-SETTINGS index_granularity = 8192
+SETTINGS index_granularity = 8192;
 
 -- ============================================================================
 -- USER AUDIT LOGS INDEXES
 -- ============================================================================
-ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_user_id user_id TYPE bloom_filter(0.01) GRANULARITY 4
+ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_user_id user_id TYPE bloom_filter(0.01) GRANULARITY 4;
 
-ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_phone_number phone_number TYPE bloom_filter(0.01) GRANULARITY 4
+ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_phone_number phone_number TYPE bloom_filter(0.01) GRANULARITY 4;
 
-ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_device_id device_id TYPE bloom_filter(0.01) GRANULARITY 4
+ALTER TABLE user_audit_logs ADD INDEX IF NOT EXISTS idx_device_id device_id TYPE bloom_filter(0.01) GRANULARITY 4;

@@ -87,7 +87,15 @@ This version is recommended for most deployments as it provides a balance betwee
 
 ## Current Architecture
 
-The backend infrastructure is built on a scalable, modular architecture incorporating several specialized layers for routing, caching, background processing, and storage. Below is the High-Level Design (HLD) illustrating these interactions:
+The backend source in `vayureader/` is the Rust Axum/Tokio implementation. Its
+Docker Compose preview is opt-in and is not approved for production cutover;
+`docker-compose.prod.yml` still points to the separately built Node image.
+See `vayureader/docs/RUST_MIGRATION.md` for the migration boundary and parity
+gates.
+
+The backend uses specialized layers for routing, caching, background
+processing, and storage. Dictionary and abbreviation search run against
+PostgreSQL using `pg_trgm` indexes rather than a separate search service.
 
 ```mermaid
 graph TD
@@ -140,14 +148,13 @@ graph TD
 
     %% Storage & Persistence
     subgraph DataStorageLayer ["Data & Storage Layer"]
-        DB[("PostgreSQL")]
-        Search[("Elasticsearch")]
+        DB[("PostgreSQL + pg_trgm")]
         Logs[("ClickHouse")]
         Storage[("Upload Folder / PDFs")]
     end
 
     Repos -->|"Reads / Writes"| DB
-    Services -->|"Searches Meanings & Abbreviations"| Search
+    Services -->|"Searches Meanings & Abbreviations"| DB
     Services -->|"Creates Expirable Links"| Storage
     Nginx -->|"Serves PDFs Statically"| Storage
 
@@ -161,9 +168,8 @@ graph TD
 * **Nginx Layer**: Serves as the reverse proxy and load balancer. It handles routing to appropriate endpoints, serves the React-based admin dashboard seamlessly, serves the expirable PDF files as static assets directly from storage, and channels SSE (Server-Sent Events) to the API containers.
 * **App Containers**: Dedicated application servers handling core API orchestration. Responsible for processing frontend requests, interacting with data layers via caches, generating expirable links for secure PDF sharing, and broadcasting real-time SSE updates.
 * **Cache Block (Redis)**: A centralized tier optimizing app flow. It manages API caching to lower DB lookup latencies, maintains rate limiting controls against abuse, processes the Pub/Sub logic for SSE, and behaves as the standard queue for assigning tasks to workers.
-* **Elasticsearch**: Tailored explicitly for lighting-fast context-aware searches, particularly searching for word meanings and abbreviations.
 * **Workers**: Background processor modules designed to cleanly offload asynchronous tasks from the API layer. Key operations include pushing aggregate event logging to ClickHouse and managing delayed/sequential view-count increments onto Postgres reliably.
-* **PostgreSQL**: The normal, primary relational database. Source of truth for app objects, user configurations, and content metadata.
+* **PostgreSQL**: The primary relational database and source of truth for app objects, user configurations, and content metadata. `pg_trgm` indexes support dictionary and abbreviation search without a separate Elasticsearch service.
 * **ClickHouse**: Dedicated OLAP time-series datastore tuned for logging analytics.
 * **Upload Folder Storage**: Secure volume used for persistent storage of PDFs. The backend dynamically creates time-bound, expirable URLs, and the valid requests are securely resolved by Nginx, which serves the raw files directly from this volume as static assets.
 * **CLI Layer**: Companion terminal application that bypasses the Nginx HTTPS layer. It handles its own authentication natively and communicates directly with internal components for administrative system operations.
@@ -201,7 +207,7 @@ When security features are minimized:
 
 ## Setup
 
-1. Follow the instructions from bakendstartup.md
+1. Follow the instructions from `backendstartup.md`.
 2. Follow the instructions from frontendstartup.md
 
 

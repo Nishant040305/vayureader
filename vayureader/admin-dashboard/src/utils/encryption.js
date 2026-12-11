@@ -1,10 +1,10 @@
 /**
  * Client-Side E2EE Utility
- * 
+ *
  * Derives encryption keys from the JWT payload (id + contact + tokenVersion)
  * using the same HKDF algorithm as the server. No key exchange needed — both
  * sides independently compute the same key from the same identity fields.
- * 
+ *
  * Uses the Web Crypto API (built into browsers, no dependencies).
  */
 
@@ -99,7 +99,7 @@ export function extractIdentity(token) {
  *   IKM  = "${id}:${contact}:${tokenVersion}"
  *   PRK  = HMAC-SHA256(salt, IKM)
  *   OKM  = HMAC-SHA256(PRK, info || 0x01)[0..31]
- * 
+ *
  * @param {string} id - User/Admin MongoDB ObjectId
  * @param {string} contact - Phone number / contact
  * @param {number} tokenVersion - Token version
@@ -173,7 +173,7 @@ export function clearKeyCache() {
 /**
  * Encrypt data with AES-256-GCM.
  * Output: base64(IV || ciphertext || authTag)
- * 
+ *
  * @param {Object|string} data - Data to encrypt
  * @param {CryptoKey} key - AES-256-GCM key
  * @returns {Promise<string>} Base64-encoded encrypted payload
@@ -199,7 +199,7 @@ export async function encrypt(data, key) {
 
 /**
  * Decrypt AES-256-GCM payload.
- * 
+ *
  * @param {string} encryptedBase64 - base64(IV || ciphertext || authTag)
  * @param {CryptoKey} key - AES-256-GCM key
  * @returns {Promise<string>} Decrypted plaintext

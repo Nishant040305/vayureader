@@ -6,90 +6,68 @@ services:
     build:
       context: ./admin-dashboard
       dockerfile: dockerfile
-    container_name: vayureader_admin
     restart: unless-stopped
     env_file:
       - .env
     environment:
       FILE_URL_SECRET: ${FILE_URL_SECRET}
+      REACT_APP_API_BASE_URL: ${RUST_PREVIEW_ORIGIN:-https://localhost}
+      HTTPS: "true"
+      REACT_APP_SECURITY_BYPASS: "false"
     networks:
       - backend-network
 
-  # ============================================================================
-  # APP SERVICE (Node.js Backend)
-  # ============================================================================
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: production
-    container_name: vayureader_api
-    restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
-      clickhouse:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    env_file:
-      - .env
-    networks:
-      - backend-network
-    volumes:
-      - ./uploads:/usr/src/app/uploads
-    healthcheck:
-      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:3000/health" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
-  # Rust migration preview. This only serves health and search endpoints and is
-  # intentionally opt-in until full API/security parity has been proven.
+  # Rust migration preview. Opt-in and loopback-only; not production parity.
   rust-api:
     profiles: ["rust-preview"]
     build:
-      context: ../vayureader-rust
+      context: .
       dockerfile: Dockerfile.rust
-    container_name: vayureader_rust_api
     restart: unless-stopped
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     env_file:
       - .env
     environment:
       PORT: 3000
       POSTGRES_URI: postgresql://vayureader:${POSTGRES_PASSWORD:-vayureader}@postgres:5432/vayureader
+      REDIS_URL: redis://redis:6379
+      UPLOAD_DIR: /app/uploads
       RUST_LOG: info
-    ports:
-      - "127.0.0.1:3001:3000"
+      ALLOWED_ORIGINS: ${RUST_PREVIEW_ORIGIN:-https://localhost}
+      SECURITY_BYPASS: "false"
+      TRUST_PROXY_HEADERS: "true"
+    volumes:
+      - rust-upload-data:/app/uploads
     networks:
       - backend-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
-  # ============================================================================
-  # NGINX (Reverse Proxy & Gateway)
-  # ============================================================================
+  # Local HTTPS entry point for the Rust preview. The Rust API has no published
+  # host port; clients reach it through this loopback-only reverse proxy.
   nginx:
+    profiles: ["rust-preview"]
     image: nginx:1.25-alpine
-    container_name: vayureader_gateway
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      FILE_URL_SECRET: ${FILE_URL_SECRET}
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/templates:/etc/nginx/templates:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
-      - ./uploads:/usr/src/app/uploads:ro
+    restart: unless-stopped
     depends_on:
-      app:
+      rust-api:
         condition: service_healthy
       admin-dashboard:
         condition: service_started
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+    volumes:
+      - ./nginx/rust-preview.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
     networks:
       - backend-network
 
@@ -98,7 +76,6 @@ services:
   # ============================================================================
   postgres:
     image: postgres:16-alpine
-    container_name: vayureader_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: vayureader
@@ -122,7 +99,6 @@ services:
   # ============================================================================
   clickhouse:
     image: clickhouse/clickhouse-server:24-alpine
-    container_name: vayureader_logs
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: vayureader_logs
@@ -131,6 +107,7 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - clickhouse-logs:/var/log/clickhouse-server
+      - ./src/db/migrations/002_clickhouse_schema.sql:/docker-entrypoint-initdb.d/002_clickhouse_schema.sql:ro
     networks:
       - backend-network
     healthcheck:
@@ -145,10 +122,14 @@ services:
     # ============================================================================
   redis:
     image: redis:7-alpine
-    container_name: vayureader_cache
     restart: unless-stopped
     networks:
       - backend-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 # ==============================================================================
 # NETWORKS & VOLUMES
@@ -161,3 +142,4 @@ volumes:
   postgres-data:
   clickhouse-data:
   clickhouse-logs:
+  rust-upload-data:

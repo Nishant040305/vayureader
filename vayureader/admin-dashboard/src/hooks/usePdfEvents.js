@@ -8,10 +8,10 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 /**
  * Custom hook for subscribing to PDF SSE events.
  * Provides real-time updates when PDFs are added, updated, or deleted.
- * 
+ *
  * @param {Object} options
  * @param {Function} options.onPdfAdded - Callback when a PDF is added
- * @param {Function} options.onPdfUpdated - Callback when a PDF is updated  
+ * @param {Function} options.onPdfUpdated - Callback when a PDF is updated
  * @param {Function} options.onPdfDeleted - Callback when a PDF is deleted
  * @param {boolean} options.enabled - Whether to enable the SSE connection (default: true)
  * @returns {Object} { isConnected, connectionError, reconnectAttempts }

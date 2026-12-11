@@ -23,7 +23,7 @@ server {
     add_header X-Content-Type-Options "nosniff";
 
     # ==========================================================
-    # API (Node backend)
+    # Rust API
     # ==========================================================
     location /api {
         proxy_pass http://backend;

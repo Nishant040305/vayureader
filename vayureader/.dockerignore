@@ -9,11 +9,13 @@ npm-debug.log
 # Build output
 dist
 coverage
+target
+**/target
 
 # Environment variables (ALWAYS ignore .env in images)
 .env
-.env.production
-.env.development
+.env.*
+!.env.example
 
 # Logs/System
 logs

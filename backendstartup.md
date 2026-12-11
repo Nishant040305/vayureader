@@ -1,74 +1,50 @@
 # Backend & Admin Dashboard Startup Guide
 
-Quick reference for starting the VayuReader backend and admin dashboard.
+## Start the local Rust preview
 
----
-
-## 1. Start Backend (Docker)
+From the repository root:
 
 ```bash
 cd vayureader
-docker-compose up -d --build
+cp -n .env.example .env
+./scripts/generate-dev-certs.sh
+docker compose --profile rust-preview up -d --build
 ```
 
-This starts:
-- `vayureader_api` - Backend API (Port 3000, proxied via Nginx)
-- `vayureader_gateway` - Nginx (Ports 80, 443)
-- `vayureader_admin` - Admin Dashboard (Port 3001, proxied via Nginx)
-- `vayureader_cache` - Redis
-- `vayureader_db` - PostgreSQL
-- `vayureader_search` - Elasticsearch
-- `vayureader_logs` - ClickHouse
+Edit `.env` first and set non-default local credentials. The preview starts the
+Rust API, PostgreSQL, Redis, ClickHouse, the admin dashboard, and a loopback-only
+Nginx TLS proxy. The preview is for local testing only; it is not a production
+cutover.
 
-### Check Status
+### Check status and logs
+
 ```bash
-docker-compose ps
-docker-compose logs -f app
+docker compose --profile rust-preview ps
+docker compose --profile rust-preview logs -f rust-api
 ```
 
-### Stop Everything
+### Stop the preview
+
 ```bash
-docker-compose down
+docker compose --profile rust-preview down
 ```
 
----
+This leaves database volumes intact.
 
-## 2. Start Mobile App (Development)
+| Service | URL |
+|---|---|
+| Rust API through Nginx | https://localhost |
+| Admin dashboard | https://localhost |
+| Health / readiness | https://localhost/health and https://localhost/ready |
+
+The development TLS certificate is self-signed, so browsers will show a
+warning. `docker-compose.prod.yml` still references the existing prebuilt Node
+image; Node backend source is no longer included in this repository. See
+`vayureader/docs/RUST_MIGRATION.md` before changing deployment routing.
+
+## Start the mobile app (development)
 
 ```bash
 cd VayuReader_Frontend
 npm run android
-```
-
----
-
-## URLs
-
-| Service | URL |
-|---------|-----|
-| Backend API | https://localhost |
-| Admin Dashboard | https://localhost |
-
----
-
-## First Time Setup
-
-1. Generate SSL certs (one-time):
-```bash
-cd 
-docker run --rm -v "$(pwd)/nginx/certs:/certs" alpine /bin/sh -c "apk add --no-cache openssl && \
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
--keyout /certs/server.key -out /certs/server.crt \
--subj '/C=US/ST=State/L=City/O=Organization/CN=localhost' \
--addext 'subjectAltName = DNS:localhost, IP:127.0.0.1'"
-```
-
-2. Migrate Database:
-```bash
-docker-compose exec app npm run db:migrate
-```
-
-3. Create Super Admin:
-```bash
-docker-compose exec app node scripts/seedAdmin.js "Admin" "9999999999" "Password123"
 ```

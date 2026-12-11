@@ -67,22 +67,22 @@ CREATE TABLE IF NOT EXISTS pdf_documents (
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_category 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_category
     ON pdf_documents (category) WHERE category IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_created_at 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_created_at
     ON pdf_documents (created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_pdf_url 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_pdf_url
     ON pdf_documents (pdf_url);
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_thumbnail 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_thumbnail
     ON pdf_documents (thumbnail) WHERE thumbnail IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_title_trgm 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_title_trgm
     ON pdf_documents USING gin (title gin_trgm_ops);
 
-CREATE INDEX IF NOT EXISTS idx_pdf_documents_content_trgm 
+CREATE INDEX IF NOT EXISTS idx_pdf_documents_content_trgm
     ON pdf_documents USING gin (content gin_trgm_ops) WHERE content IS NOT NULL;
 
 -- ============================================================================
@@ -112,13 +112,13 @@ CREATE TABLE IF NOT EXISTS abbreviations (
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_abbreviations_abbreviation 
+CREATE INDEX IF NOT EXISTS idx_abbreviations_abbreviation
     ON abbreviations (abbreviation);
 
-CREATE INDEX IF NOT EXISTS idx_abbreviations_abbreviation_trgm 
+CREATE INDEX IF NOT EXISTS idx_abbreviations_abbreviation_trgm
     ON abbreviations USING gin (abbreviation gin_trgm_ops);
 
-CREATE INDEX IF NOT EXISTS idx_abbreviations_full_form_trgm 
+CREATE INDEX IF NOT EXISTS idx_abbreviations_full_form_trgm
     ON abbreviations USING gin (full_form gin_trgm_ops);
 
 -- ============================================================================
@@ -166,7 +166,7 @@ FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 DO $$
 BEGIN
     IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint 
+        SELECT 1 FROM pg_constraint
         WHERE conname = 'fk_users_created_by_admin'
     ) THEN
         ALTER TABLE users

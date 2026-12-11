@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 
 /**
  * Custom hook for managing toast notifications.
- * 
+ *
  * @returns {Object} { notifications, addNotification, removeNotification }
  */
 export function useNotifications() {
